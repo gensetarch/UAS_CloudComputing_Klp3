@@ -1,0 +1,55 @@
+name: aplikasi-daftar-tugas-todo-list
+
+services:
+  web:
+    build: ./web
+    ports: ["8080:80"]
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      S3_ENDPOINT: http://storage:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      S3_KEY: ${MINIO_ROOT_USER}
+      S3_SECRET: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET}
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_started
+    networks: [todo_net]
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - todo_db_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 10
+    networks: [todo_net]
+
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3
+    ports:
+      - "8333:8333"
+      - "8888:8888"
+    volumes:
+      - storage_data:/data
+    networks: [todo_net]
+
+volumes:
+  todo_db_data:
+  storage_data:
+
+networks:
+  todo_net:
